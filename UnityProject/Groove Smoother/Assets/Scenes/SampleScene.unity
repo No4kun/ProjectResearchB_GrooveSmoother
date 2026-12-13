@@ -510,11 +510,6 @@ Transform:
   - {fileID: 951785484}
   m_Father: {fileID: 1965516794}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!4 &730769971 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -64324412884967669, guid: d069270cccc91bf4997dbdad90185170, type: 3}
-  m_PrefabInstance: {fileID: 1965516792}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &747658900
 GameObject:
   m_ObjectHideFlags: 0
@@ -1092,11 +1087,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1062968965}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!4 &1375737369 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -5364146077242238312, guid: d069270cccc91bf4997dbdad90185170, type: 3}
-  m_PrefabInstance: {fileID: 1965516792}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1419747886
 GameObject:
   m_ObjectHideFlags: 0
@@ -1921,6 +1911,11 @@ MonoBehaviour:
   - m_Rig: {fileID: 581669702}
     m_Active: 1
   m_Effectors: []
+--- !u!4 &1965516796 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -1429697328490936681, guid: d069270cccc91bf4997dbdad90185170, type: 3}
+  m_PrefabInstance: {fileID: 1965516792}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &1965516797
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1949,9 +1944,10 @@ MonoBehaviour:
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: -90, z: -180}
   avatarHeadBone: {fileID: 1794745141}
-  leftFootBone: {fileID: 730769971}
-  rightFootBone: {fileID: 1375737369}
-  footOffset: 0.08
+  handDelayMs: 70
+  torsoBottomBone: {fileID: 1965516796}
+  torsoTopBone: {fileID: 1062968965}
+  torsoRadius: 0.16
 --- !u!114 &1965516800
 MonoBehaviour:
   m_ObjectHideFlags: 0
