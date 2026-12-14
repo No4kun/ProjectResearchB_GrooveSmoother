@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.XR;
+using TMPro; // TextMeshProを使っている場合（通常のTextなら UnityEngine.UI.Text に変更）
 
 public class VRRigSync : MonoBehaviour
 {
@@ -19,35 +21,55 @@ public class VRRigSync : MonoBehaviour
         public Vector3 positionOffset;
         public Vector3 rotationOffset;
 
-        // 案2-A：遅延バッファ用キュー
+        [Header("Signal Processing")]
+        public bool useEnhancer = true;
+        public MotionEnhancer enhancer = new MotionEnhancer();
+
+        [HideInInspector] public Vector3 lastRawPos;
+        [HideInInspector] public Vector3 lastOutPos;
+        [HideInInspector] public float lastRawSpeed;
+        [HideInInspector] public float lastOutSpeed;
+
         private readonly Queue<PoseSample> buffer = new Queue<PoseSample>();
 
-        public void Sync(float delaySeconds, Transform torsoBottom, Transform torsoTop, float torsoRadius)
+        public void Sync(bool enableCorrection, float sharpnessGain, float delaySeconds,
+                         Transform torsoBottom, Transform torsoTop, float torsoRadius)
         {
             if (vrTarget == null || ikTarget == null) return;
 
-            // 現在のターゲット姿勢を計算
-            Vector3 currentPos = vrTarget.TransformPoint(positionOffset);
+            Vector3 rawPos = vrTarget.TransformPoint(positionOffset);
             Quaternion currentRot = vrTarget.rotation * Quaternion.Euler(rotationOffset);
+            Vector3 processedPos = rawPos;
 
-            Vector3 finalPos = currentPos;
+            // --- 1. 信号処理（MotionEnhancer） ---
+            if (enableCorrection && useEnhancer && enhancer != null)
+            {
+                enhancer.sharpnessGain = sharpnessGain;
+                // ※MotionEnhancer.csの実際のメソッド名・引数に合わせてください
+                processedPos = enhancer.Process(rawPos, Time.deltaTime);
+            }
+
+            // 速度ログ用（必要に応じて更新）
+            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            lastRawSpeed = (rawPos - lastRawPos).magnitude / dt;
+            lastOutSpeed = (processedPos - lastOutPos).magnitude / dt;
+            lastRawPos = rawPos;
+            lastOutPos = processedPos;
+
+            Vector3 finalPos = processedPos;
             Quaternion finalRot = currentRot;
 
-            // --- 案2-A：遅延バッファ（Delay Line） ---
+            // --- 2. 遅延バッファ（mocopiとの時間同期） ---
             if (delaySeconds > 0.001f)
             {
                 float now = Time.time;
-                buffer.Enqueue(new PoseSample { time = now, position = currentPos, rotation = currentRot });
-
+                buffer.Enqueue(new PoseSample { time = now, position = processedPos, rotation = currentRot });
                 float targetTime = now - delaySeconds;
 
-                // targetTimeより古いサンプルを間引き、直前の1件を保持
                 while (buffer.Count > 1 && buffer.Peek().time < targetTime)
                 {
                     PoseSample oldest = buffer.Dequeue();
                     PoseSample next = buffer.Peek();
-
-                    // oldest と next の間に targetTime がある場合は補間して滑らかにする
                     if (next.time >= targetTime)
                     {
                         float t = Mathf.InverseLerp(oldest.time, next.time, targetTime);
@@ -56,8 +78,6 @@ public class VRRigSync : MonoBehaviour
                         break;
                     }
                 }
-
-                // バッファが溜まりきる前（起動直後）は最古のサンプルを使用
                 if (buffer.Count == 1)
                 {
                     PoseSample s = buffer.Peek();
@@ -70,7 +90,7 @@ public class VRRigSync : MonoBehaviour
                 buffer.Clear();
             }
 
-            // --- 案1-A：胴体（カプセル）への侵入禁止クランプ ---
+            // --- 3. 胴体クランプ（貫通防止） ---
             if (torsoBottom != null && torsoTop != null && torsoRadius > 0f)
             {
                 finalPos = ClampOutsideTorso(finalPos, torsoBottom.position, torsoTop.position, torsoRadius, torsoTop.forward);
@@ -86,14 +106,11 @@ public class VRRigSync : MonoBehaviour
             float segLenSq = seg.sqrMagnitude;
             if (segLenSq < 0.0001f) return point;
 
-            // 胴体の中心軸（Hips〜Spine2）上の最近接点を求める
             float t = Mathf.Clamp01(Vector3.Dot(point - segStart, seg) / segLenSq);
             Vector3 closest = segStart + seg * t;
-
             Vector3 diff = point - closest;
             float dist = diff.magnitude;
 
-            // 半径より内側に入っていたら表面まで押し出す
             if (dist < radius)
             {
                 Vector3 pushDir = (dist > 0.0001f) ? (diff / dist) : fallbackDir.normalized;
@@ -103,39 +120,37 @@ public class VRRigSync : MonoBehaviour
         }
     }
 
+    [Header("Signal Processing & UI")]
+    public bool enableCorrection = true;
+    [Range(0f, 0.2f)] public float currentSharpnessGain = 0.03f;
+    public float gainStep = 0.01f;
+    public GameObject statusIndicator;
+    public TMP_Text statusText; // 通常のTextなら public Text statusText; に変更
+    public Slider gainSlider;
+
     public VRMap head;
     public VRMap leftHand;
     public VRMap rightHand;
 
     [Header("Mocopi Integration")]
-    public Transform avatarHeadBone;   // mixamorig6:Head
+    public Transform avatarHeadBone;
+    [Range(0f, 200f)] public float handDelayMs = 70f;
+    public Transform torsoBottomBone;
+    public Transform torsoTopBone;
+    [Range(0f, 0.35f)] public float torsoRadius = 0.16f;
 
-    [Header("2-A: Delay Sync (ms)")]
-    [Range(0f, 200f)]
-    public float handDelayMs = 70f;    // mocopiとの遅延差（初期値70ms）
+    private bool wasMenuPressed, wasLeftXPressed, wasRightAPressed, wasRightBPressed;
 
-    [Header("1-A: Torso Clamp")]
-    public Transform torsoBottomBone;  // mixamorig6:Hips
-    public Transform torsoTopBone;     // mixamorig6:Spine2
-    [Range(0f, 0.35f)]
-    public float torsoRadius = 0.16f;  // 胴体の侵入禁止半径（初期値16cm）
-
-    private bool wasButtonPressed = false;
+    void Start()
+    {
+        UpdateUI();
+    }
 
     void LateUpdate()
     {
-        // 0. 左メニューボタンで正面合わせ
-        InputDevice leftDevice = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
-        bool isPressed = false;
-        leftDevice.TryGetFeatureValue(CommonUsages.menuButton, out isPressed);
+        HandleControllerInput();
 
-        if (isPressed && !wasButtonPressed)
-        {
-            AlignAvatarYawToHMD();
-        }
-        wasButtonPressed = isPressed;
-
-        // 1. XZ方向のドリフト補正
+        // XZ方向のドリフト補正
         if (head.vrTarget != null && avatarHeadBone != null)
         {
             Vector3 diff = head.vrTarget.position - avatarHeadBone.position;
@@ -143,10 +158,70 @@ public class VRRigSync : MonoBehaviour
             transform.position += diff;
         }
 
-        // 2. 両腕のIKターゲット同期（遅延バッファ＋胴体クランプ適用）
+        // 両腕の同期（信号処理 → 遅延バッファ → 胴体クランプ）
         float delaySec = handDelayMs * 0.001f;
-        leftHand.Sync(delaySec, torsoBottomBone, torsoTopBone, torsoRadius);
-        rightHand.Sync(delaySec, torsoBottomBone, torsoTopBone, torsoRadius);
+        leftHand.Sync(enableCorrection, currentSharpnessGain, delaySec, torsoBottomBone, torsoTopBone, torsoRadius);
+        rightHand.Sync(enableCorrection, currentSharpnessGain, delaySec, torsoBottomBone, torsoTopBone, torsoRadius);
+    }
+
+    private void HandleControllerInput()
+    {
+        InputDevice leftDevice = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        InputDevice rightDevice = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+
+        // 左メニューボタン：正面合わせ
+        leftDevice.TryGetFeatureValue(CommonUsages.menuButton, out bool menuPressed);
+        if (menuPressed && !wasMenuPressed)
+        {
+            AlignAvatarYawToHMD();
+        }
+        wasMenuPressed = menuPressed;
+
+        // 左Xボタン：補正ON/OFF切り替え（※Yボタンにしたい場合は secondaryButton に変更）
+        leftDevice.TryGetFeatureValue(CommonUsages.primaryButton, out bool leftXPressed);
+        if (leftXPressed && !wasLeftXPressed)
+        {
+            enableCorrection = !enableCorrection;
+            if (enableCorrection)
+            {
+                leftHand.enhancer.Reset();
+                rightHand.enhancer.Reset();
+            }
+            UpdateUI();
+        }
+        wasLeftXPressed = leftXPressed;
+
+        // 右Bボタン：ゲイン増加
+        rightDevice.TryGetFeatureValue(CommonUsages.secondaryButton, out bool rightBPressed);
+        if (rightBPressed && !wasRightBPressed)
+        {
+            float maxGain = (gainSlider != null) ? gainSlider.maxValue : 0.2f;
+            currentSharpnessGain = Mathf.Clamp(currentSharpnessGain + gainStep, 0f, maxGain);
+            UpdateUI();
+        }
+        wasRightBPressed = rightBPressed;
+
+        // 右Aボタン：ゲイン減少
+        rightDevice.TryGetFeatureValue(CommonUsages.primaryButton, out bool rightAPressed);
+        if (rightAPressed && !wasRightAPressed)
+        {
+            float minGain = (gainSlider != null) ? gainSlider.minValue : 0f;
+            currentSharpnessGain = Mathf.Clamp(currentSharpnessGain - gainStep, minGain, 0.2f);
+            UpdateUI();
+        }
+        wasRightAPressed = rightAPressed;
+    }
+
+    private void UpdateUI()
+    {
+        if (statusText != null)
+        {
+            statusText.text = $"Correction: {(enableCorrection ? "ON" : "OFF")}\nGain: {currentSharpnessGain:F2}";
+        }
+        if (gainSlider != null)
+        {
+            gainSlider.value = currentSharpnessGain;
+        }
     }
 
     public void AlignAvatarYawToHMD()

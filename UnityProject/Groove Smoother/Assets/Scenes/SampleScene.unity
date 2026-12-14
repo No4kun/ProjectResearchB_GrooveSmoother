@@ -2917,7 +2917,7 @@ MonoBehaviour:
   enableCorrection: 1
   currentSharpnessGain: 0.03
   gainStep: 0.01
-  statusIndicator: {fileID: 0}
+  statusIndicator: {fileID: 1040953217}
   statusText: {fileID: 181490970}
   gainSlider: {fileID: 660166022}
   head:
@@ -2925,7 +2925,7 @@ MonoBehaviour:
     ikTarget: {fileID: 1419747887}
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: 0, z: 0}
-    useEnhancer: 0
+    useEnhancer: 1
     enhancer:
       minCutoff: 1
       beta: 0.05
@@ -2947,7 +2947,7 @@ MonoBehaviour:
       minCutoff: 1
       beta: 0.05
       dCutoff: 1
-      sharpnessGain: 0.09
+      sharpnessGain: 0.03
       maxExtrapolation: 0.12
       stopSpeedThreshold: 0.15
     lastRawPos: {x: 0, y: 0, z: 0}
@@ -2959,12 +2959,12 @@ MonoBehaviour:
     ikTarget: {fileID: 1986900036}
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: -90, z: -180}
-useEnhancer: 1
+    useEnhancer: 1
     enhancer:
       minCutoff: 1
       beta: 0.05
       dCutoff: 1
-      sharpnessGain: 0.09
+      sharpnessGain: 0.03
       maxExtrapolation: 0.12
       stopSpeedThreshold: 0.15
     lastRawPos: {x: 0, y: 0, z: 0}
@@ -2975,7 +2975,7 @@ useEnhancer: 1
   handDelayMs: 70
   torsoBottomBone: {fileID: 1965516796}
   torsoTopBone: {fileID: 1062968965}
-  torsoRadius: 0.16
+  torsoRadius: 0.2
 --- !u!114 &1965516800
 MonoBehaviour:
   m_ObjectHideFlags: 0
