@@ -2923,6 +2923,7 @@ MonoBehaviour:
   head:
     vrTarget: {fileID: 1644255047}
     ikTarget: {fileID: 1419747887}
+    ikHint: {fileID: 0}
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: 0, z: 0}
     useEnhancer: 1
@@ -2940,6 +2941,7 @@ MonoBehaviour:
   leftHand:
     vrTarget: {fileID: 1108563077}
     ikTarget: {fileID: 554002825}
+    ikHint: {fileID: 1140978194}
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: 90, z: 180}
     useEnhancer: 1
@@ -2957,6 +2959,7 @@ MonoBehaviour:
   rightHand:
     vrTarget: {fileID: 106386899}
     ikTarget: {fileID: 1986900036}
+    ikHint: {fileID: 1845350353}
     positionOffset: {x: 0, y: 0, z: 0}
     rotationOffset: {x: 0, y: -90, z: -180}
     useEnhancer: 1
@@ -2976,6 +2979,9 @@ MonoBehaviour:
   torsoBottomBone: {fileID: 1965516796}
   torsoTopBone: {fileID: 1062968965}
   torsoRadius: 0.2
+  mocopiSourceAnimator: {fileID: 1649554917}
+  hintPushOut: 0.25
+  hintSmoothSpeed: 25
 --- !u!114 &1965516800
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -10,7 +10,9 @@ public class MocopiBodyCopy : MonoBehaviour
         HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest,
         HumanBodyBones.Neck, HumanBodyBones.Head,
         HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot,
-        HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot
+        HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot,
+        // コピー対象のボーン配列に以下2つを追加
+        HumanBodyBones.LeftShoulder, HumanBodyBones.RightShoulder,
     };
 
     void Awake() => targetAnimator = GetComponent<Animator>();

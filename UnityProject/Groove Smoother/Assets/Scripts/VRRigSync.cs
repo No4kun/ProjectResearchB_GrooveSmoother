@@ -18,6 +18,7 @@ public class VRRigSync : MonoBehaviour
     {
         public Transform vrTarget;
         public Transform ikTarget;
+        public Transform ikHint; // ★追加：左右それぞれの肘ガイド(Hint)
         public Vector3 positionOffset;
         public Vector3 rotationOffset;
 
@@ -138,6 +139,14 @@ public class VRRigSync : MonoBehaviour
     public Transform torsoBottomBone;
     public Transform torsoTopBone;
     [Range(0f, 0.35f)] public float torsoRadius = 0.16f;
+    
+    [Header("Mocopi Shoulder & Elbow Hint Sync")]
+    public Animator mocopiSourceAnimator;     // Racer_MocopiSource の Animator
+    [Range(0f, 0.5f)]
+    public float hintPushOut = 0.25f;         // IK裏返り防止のため肘方向へ少し押し出す距離(m)
+    public float hintSmoothSpeed = 25f;       // 腕を伸ばし切った際のガタつき防止用スムージング
+
+    private Animator targetAnimator;
 
     private bool wasMenuPressed, wasLeftXPressed, wasRightAPressed, wasRightBPressed;
 
@@ -162,6 +171,10 @@ public class VRRigSync : MonoBehaviour
         float delaySec = handDelayMs * 0.001f;
         leftHand.Sync(enableCorrection, currentSharpnessGain, delaySec, torsoBottomBone, torsoTopBone, torsoRadius);
         rightHand.Sync(enableCorrection, currentSharpnessGain, delaySec, torsoBottomBone, torsoTopBone, torsoRadius);
+        
+        // mocopiの肘位置をRacer側の座標系へ写像し、IKのHint(肘ガイド)に適用
+        SyncElbowHint(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, leftHand);
+        SyncElbowHint(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, rightHand);
     }
 
     private void HandleControllerInput()
@@ -245,5 +258,52 @@ public class VRRigSync : MonoBehaviour
         Vector3 avatarForward = Vector3.Cross(rightDir, Vector3.up);
         float yawDiff = Vector3.SignedAngle(avatarForward, hmdForward, Vector3.up);
         transform.Rotate(0f, yawDiff, 0f, Space.World);
+    }
+    
+    private void SyncElbowHint(HumanBodyBones upperArmBone, HumanBodyBones lowerArmBone, VRMap handMap)
+    {
+        if (mocopiSourceAnimator == null || targetAnimator == null) return;
+        if (handMap.ikHint == null || handMap.ikTarget == null) return;
+
+        // 基準となる胸ボーンを取得（UpperChest -> Chest -> Hips の順でフォールバック）
+        Transform srcRef = GetCommonReferenceBone(mocopiSourceAnimator, targetAnimator, out Transform dstRef);
+        Transform srcElbow = mocopiSourceAnimator.GetBoneTransform(lowerArmBone);
+        Transform dstUpperArm = targetAnimator.GetBoneTransform(upperArmBone);
+
+        if (srcRef == null || dstRef == null || srcElbow == null || dstUpperArm == null) return;
+
+        // mocopi側の胸基準ローカル座標で肘の位置を取り、Racer側のワールド座標へ変換
+        Vector3 localElbow = srcRef.InverseTransformPoint(srcElbow.position);
+        Vector3 mappedElbow = dstRef.TransformPoint(localElbow);
+
+        // 肘ピッタリだと腕を伸ばした際にIKが逆折れしやすいため、
+        // 「肩と手首の中点 -> 肘」の方向へ hintPushOut だけ外側へ押し出す
+        Vector3 midPoint = (dstUpperArm.position + handMap.ikTarget.position) * 0.5f;
+        Vector3 bendDir = mappedElbow - midPoint;
+
+        Vector3 targetHintPos = (bendDir.sqrMagnitude > 0.0004f)
+            ? mappedElbow + bendDir.normalized * hintPushOut
+            : mappedElbow;
+
+        // 急なフリップを抑えるため軽くスムージングして適用
+        float t = 1f - Mathf.Exp(-hintSmoothSpeed * Time.deltaTime);
+        handMap.ikHint.position = Vector3.Lerp(handMap.ikHint.position, targetHintPos, t);
+    }
+
+    private Transform GetCommonReferenceBone(Animator srcAnim, Animator dstAnim, out Transform dstBone)
+    {
+        HumanBodyBones[] candidates = { HumanBodyBones.UpperChest, HumanBodyBones.Chest, HumanBodyBones.Spine, HumanBodyBones.Hips };
+        foreach (var bone in candidates)
+        {
+            Transform s = srcAnim.GetBoneTransform(bone);
+            Transform d = dstAnim.GetBoneTransform(bone);
+            if (s != null && d != null)
+            {
+                dstBone = d;
+                return s;
+            }
+        }
+        dstBone = null;
+        return null;
     }
 }
